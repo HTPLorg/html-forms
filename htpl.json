@@ -1,0 +1,6 @@
+{
+  "description": "HTML form building and validation.",
+  "main": "gadget.htpl",
+  "name": "html-forms",
+  "version": "0.1.0"
+}

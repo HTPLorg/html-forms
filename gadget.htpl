@@ -1,0 +1,222 @@
+<htpl>
+  <!-- html-forms gadget 0.1.0 — form building + validation, pure HTPL.
+       Public API:
+         escape_html(s: string) -> string
+           Escape '&', '<', '>', '"', "'" to '&amp;', '&lt;', '&gt;',
+           '&quot;', '&#39;' (ampersand first, so nothing is double-escaped).
+         input_field(name: string, label: string, type: string, value: string) -> string
+           '<label for="NAME">LABEL</label><input type="TYPE" name="NAME"
+           id="NAME" value="VALUE">' — every part escaped.
+         select_field(name: string, label: string, options: array) -> string
+           '<label for="NAME">LABEL</label><select name="NAME" id="NAME">
+           <option value="V">L</option>...</select>'. Each option is
+           either an object {value, label} or a plain string (then value
+           and label are both the string). Option values and labels are
+           escaped; an object missing 'value' or 'label' uses ''.
+         textarea_field(name: string, label: string, value: string) -> string
+           '<label for="NAME">LABEL</label><textarea name="NAME"
+           id="NAME">VALUE</textarea>' — value escaped, never raw.
+         form_start(action: string, method: string) -> string
+           '<form action="ACTION" method="METHOD">' (both escaped; the
+           caller passes 'get' or 'post' as the method).
+         form_end() -> string
+           '</form>'.
+         validate(values, rules) -> object
+           Validate a values object against rules. Returns an object
+           mapping field name -> error message, or {} when everything is
+           valid. Rules per field: {required: true, min_length: n,
+           max_length: n, email: true, pattern: "regex"}. Only the first
+           failing check per field is reported, in the order required,
+           min_length, max_length, email, pattern. Error messages:
+           'required', 'too short (min N)', 'too long (max N)',
+           'invalid email', 'does not match pattern'. A field is required
+           when it is missing or a blank string. The length/email/pattern
+           checks apply to string values only; non-string values skip
+           them. Email uses the pattern '^[^@ ]+@[^@ ]+[.][^@ ]+$' (same
+           as the stdlib is_email rule: one '@', no spaces, a dot in the
+           domain). validate never throws on bad input: non-object values
+           or rules give {}, a rule that is not an object is skipped, and
+           an invalid pattern counts as 'does not match pattern' instead
+           of raising. (params are untyped for exactly that reason.)
+       Building the errors object: HTPL object literals have static keys,
+       so the errors object is assembled as a JSON string and parsed with
+       json_parse; json_escape below escapes field names and messages for
+       that JSON string.
+       Note: json_escape is a small local copy of the csv gadget's helper
+       — gadgets cannot import each other, so it is duplicated here. -->
+  <func name="json_escape" params="s: string" returns="string">
+    <var name="bs" value="chr(92)" />
+    <var name="out" value="str_replace(s, bs, bs + bs)" />
+    <assign name="out" value="str_replace(out, chr(34), bs + chr(34))" />
+    <assign name="out" value="str_replace(out, chr(10), bs + 'n')" />
+    <assign name="out" value="str_replace(out, chr(13), bs + 'r')" />
+    <assign name="out" value="str_replace(out, chr(9), bs + 't')" />
+    <return value="out" />
+  </func>
+
+  <func name="escape_html" params="s: string" returns="string">
+    <var name="amp" value="chr(38) + 'amp;'" />
+    <var name="out" value="str_replace(s, chr(38), amp)" />
+    <assign name="out" value="str_replace(out, '<', chr(38) + 'lt;')" />
+    <assign name="out" value="str_replace(out, '>', chr(38) + 'gt;')" />
+    <assign name="out" value="str_replace(out, chr(34), chr(38) + 'quot;')" />
+    <assign name="out" value="str_replace(out, chr(39), chr(38) + '#39;')" />
+    <return value="out" />
+  </func>
+
+  <func name="input_field" params="name: string, label: string, type: string, value: string" returns="string">
+    <var name="q" value="chr(34)" />
+    <var name="en" value="escape_html(name)" />
+    <var name="el" value="escape_html(label)" />
+    <var name="et" value="escape_html(type)" />
+    <var name="ev" value="escape_html(value)" />
+    <return value="'<label for=' + q + en + q + '>' + el + '</label><input type=' + q + et + q + ' name=' + q + en + q + ' id=' + q + en + q + ' value=' + q + ev + q + '>'" />
+  </func>
+
+  <func name="select_field" params="name: string, label: string, options: array" returns="string">
+    <var name="q" value="chr(34)" />
+    <var name="en" value="escape_html(name)" />
+    <var name="el" value="escape_html(label)" />
+    <var name="out" value="'<label for=' + q + en + q + '>' + el + '</label><select name=' + q + en + q + ' id=' + q + en + q + '>'" />
+    <var name="i" value="0" />
+    <var name="opt" value="''" />
+    <var name="ov" value="''" />
+    <var name="ol" value="''" />
+    <while cond="i < len(options)">
+      <assign name="opt" value="options[i]" />
+      <if cond="type(opt) == 'string'">
+        <assign name="out" value="out + '<option value=' + q + escape_html(str_slice(opt, 0)) + q + '>' + escape_html(str_slice(opt, 0)) + '</option>'" />
+      <elseif cond="type(opt) == 'object'">
+        <assign name="ov" value="''" />
+        <assign name="ol" value="''" />
+        <if cond="obj_has(opt, 'value')">
+          <assign name="ov" value="opt.value" />
+        </if>
+        <if cond="obj_has(opt, 'label')">
+          <assign name="ol" value="opt.label" />
+        </if>
+        <assign name="out" value="out + '<option value=' + q + escape_html(str_slice(ov, 0)) + q + '>' + escape_html(str_slice(ol, 0)) + '</option>'" />
+      </elseif>
+      </if>
+      <assign name="i" value="i + 1" />
+    </while>
+    <assign name="out" value="out + '</select>'" />
+    <return value="out" />
+  </func>
+
+  <func name="textarea_field" params="name: string, label: string, value: string" returns="string">
+    <var name="q" value="chr(34)" />
+    <var name="en" value="escape_html(name)" />
+    <var name="el" value="escape_html(label)" />
+    <var name="ev" value="escape_html(value)" />
+    <return value="'<label for=' + q + en + q + '>' + el + '</label><textarea name=' + q + en + q + ' id=' + q + en + q + '>' + ev + '</textarea>'" />
+  </func>
+
+  <func name="form_start" params="action: string, method: string" returns="string">
+    <var name="q" value="chr(34)" />
+    <var name="ea" value="escape_html(action)" />
+    <var name="em" value="escape_html(method)" />
+    <return value="'<form action=' + q + ea + q + ' method=' + q + em + q + '>'" />
+  </func>
+
+  <func name="form_end" params="" returns="string">
+    <return value="'</form>'" />
+  </func>
+
+  <func name="validate" params="values, rules" returns="object">
+    <var name="q" value="chr(34)" />
+    <var name="errs" value="'{'" />
+    <var name="first" value="true" />
+    <if cond="type(values) != 'object'">
+      <return value="json_parse('{}')" />
+    </if>
+    <if cond="type(rules) != 'object'">
+      <return value="json_parse('{}')" />
+    </if>
+    <var name="fields" value="obj_keys(rules)" />
+    <var name="i" value="0" />
+    <var name="field" value="''" />
+    <var name="rule" value="{}" />
+    <var name="msg" value="''" />
+    <var name="has" value="false" />
+    <var name="v" value="''" />
+    <while cond="i < len(fields)">
+      <assign name="field" value="fields[i]" />
+      <assign name="rule" value="rules[field]" />
+      <assign name="msg" value="''" />
+      <if cond="type(rule) == 'object'">
+        <assign name="has" value="obj_has(values, field)" />
+        <if cond="has">
+          <assign name="v" value="values[field]" />
+        </if>
+        <if cond="obj_has(rule, 'required')">
+          <if cond="rule.required == true">
+            <if cond="has == false">
+              <assign name="msg" value="'required'" />
+            <elseif cond="type(v) == 'string'">
+              <if cond="str_trim(v) == ''">
+                <assign name="msg" value="'required'" />
+              </if>
+            </elseif>
+            </if>
+          </if>
+        </if>
+        <if cond="msg == ''">
+          <if cond="has">
+            <if cond="type(v) == 'string'">
+              <if cond="obj_has(rule, 'min_length')">
+                <if cond="type(rule.min_length) == 'number'">
+                  <if cond="len(v) < rule.min_length">
+                    <assign name="msg" value="'too short (min ' + rule.min_length + ')'" />
+                  </if>
+                </if>
+              </if>
+              <if cond="msg == ''">
+                <if cond="obj_has(rule, 'max_length')">
+                  <if cond="type(rule.max_length) == 'number'">
+                    <if cond="len(v) > rule.max_length">
+                      <assign name="msg" value="'too long (max ' + rule.max_length + ')'" />
+                    </if>
+                  </if>
+                </if>
+              </if>
+              <if cond="msg == ''">
+                <if cond="obj_has(rule, 'email')">
+                  <if cond="rule.email == true">
+                    <if cond="regex_match(v, '^[^@ ]+@[^@ ]+[.][^@ ]+$') == false">
+                      <assign name="msg" value="'invalid email'" />
+                    </if>
+                  </if>
+                </if>
+              </if>
+              <if cond="msg == ''">
+                <if cond="obj_has(rule, 'pattern')">
+                  <if cond="type(rule.pattern) == 'string'">
+                    <try>
+                      <var name="ok" value="regex_match(v, rule.pattern)" />
+                      <if cond="ok == false">
+                        <assign name="msg" value="'does not match pattern'" />
+                      </if>
+                      <catch var="e">
+                        <assign name="msg" value="'does not match pattern'" />
+                      </catch>
+                    </try>
+                  </if>
+                </if>
+              </if>
+            </if>
+          </if>
+        </if>
+        <if cond="msg != ''">
+          <if cond="first == false">
+            <assign name="errs" value="errs + ', '" />
+          </if>
+          <assign name="first" value="false" />
+          <assign name="errs" value="errs + q + json_escape(str_slice(field, 0)) + q + ': ' + q + json_escape(str_slice(msg, 0)) + q" />
+        </if>
+      </if>
+      <assign name="i" value="i + 1" />
+    </while>
+    <return value="json_parse(errs + '}')" />
+  </func>
+</htpl>
