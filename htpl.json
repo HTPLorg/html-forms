@@ -1,6 +1,7 @@
 {
   "description": "HTML form building and validation.",
+  "license": "LicenseRef-MITNC-1.0",
   "main": "gadget.htpl",
   "name": "html-forms",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

@@ -2,13 +2,13 @@
 
 HTML form building and validation.
 
-Official HTPL gadget. Version 0.1.0.
+Official HTPL gadget. Version 0.1.1.
 
 ## Install
 
 ```sh
 htpl pm install html-forms
-htpl pm install html-forms@0.1.0
+htpl pm install html-forms@0.1.1
 ```
 
 ## Usage
@@ -29,14 +29,14 @@ htpl pm install html-forms@0.1.0
 
 ## Notes from the source
 
-html-forms gadget 0.1.0 — form building + validation, pure HTPL.
+html-forms gadget 0.1.1 - form building + validation, pure HTPL.
       Public API:
         escape_html(s: string) -> string
           Escape '&', '<', '>', '"', "'" to '&amp;', '&lt;', '&gt;',
           '&quot;', '&#39;' (ampersand first, so nothing is double-escaped).
         input_field(name: string, label: string, type: string, value: string) -> string
           '<label for="NAME">LABEL</label><input type="TYPE" name="NAME"
-          id="NAME" value="VALUE">' — every part escaped.
+          id="NAME" value="VALUE">' - every part escaped.
         select_field(name: string, label: string, options: array) -> string
           '<label for="NAME">LABEL</label><select name="NAME" id="NAME">
           <option value="V">L</option>...</select>'. Each option is
@@ -45,7 +45,7 @@ html-forms gadget 0.1.0 — form building + validation, pure HTPL.
           escaped; an object missing 'value' or 'label' uses ''.
         textarea_field(name: string, label: string, value: string) -> string
           '<label for="NAME">LABEL</label><textarea name="NAME"
-          id="NAME">VALUE</textarea>' — value escaped, never raw.
+          id="NAME">VALUE</textarea>' - value escaped, never raw.
         form_start(action: string, method: string) -> string
           '<form action="ACTION" method="METHOD">' (both escaped; the
           caller passes 'get' or 'post' as the method).
@@ -73,8 +73,8 @@ html-forms gadget 0.1.0 — form building + validation, pure HTPL.
       json_parse; json_escape below escapes field names and messages for
       that JSON string.
       Note: json_escape is a small local copy of the csv gadget's helper
-      — gadgets cannot import each other, so it is duplicated here.
+      - gadgets cannot import each other, so it is duplicated here.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MITNC-1.0. See [LICENSE](LICENSE).
